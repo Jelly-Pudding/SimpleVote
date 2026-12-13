@@ -1,6 +1,7 @@
 package com.jellypudding.simpleVote;
 
 import com.jellypudding.simpleVote.events.VoteEvent;
+import com.jellypudding.simpleVote.integration.DiscordHook;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -93,6 +94,7 @@ public class VoteListener implements Listener {
                 .append(Component.text(serviceName, NamedTextColor.YELLOW));
             
             Bukkit.getServer().sendMessage(voteMessage);
+            DiscordHook.announceVote(player != null ? player.getName() : playerName, serviceName);
         }
         
     }

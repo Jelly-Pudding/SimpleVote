@@ -3,7 +3,7 @@
 # Tokens given per vote
 tokens-per-vote: 1
 
-# Whether to broadcast votes to the server
+# Whether to broadcast votes to the server and to DiscordRelay if installed
 broadcast-votes: true
 
 # Enable debug logging for all plugin components

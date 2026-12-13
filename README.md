@@ -1,12 +1,13 @@
 # SimpleVote Plugin
 
-**SimpleVote** is a lightweight Minecraft Paper 26.3 plugin that rewards players with tokens when they vote for your server on voting websites. Although it was custom built for [minecraftoffline.net](https://www.minecraftoffline.net), any server can use it.
+**SimpleVote** is a lightweight Minecraft Paper 26.4 plugin that rewards players with tokens when they vote for your server on voting websites. Although it was custom built for [minecraftoffline.net](https://www.minecraftoffline.net), any server can use it.
 
 ## Features
 - Rewards players with tokens for voting
 - Clickable list of voting sites for players
 - Automatically handles online and offline player voting
 - Admin commands to manage tokens
+- Votes show up in Discord with [DiscordRelay](https://github.com/Jelly-Pudding/minecraft-discord-relay) installed (optional)
 
 ## Installation
 1. Download the latest release from [GitHub](https://github.com/Jelly-Pudding/SimpleVote/releases/latest).
