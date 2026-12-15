@@ -10,6 +10,9 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.BufferedWriter;
 import java.io.ByteArrayOutputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStreamWriter;
 import java.io.PushbackInputStream;
 import java.net.InetSocketAddress;
@@ -20,8 +23,8 @@ import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 
@@ -37,7 +40,7 @@ public class VotifierServer extends Thread {
     private final String token;
     private ServerSocket serverSocket;
     private boolean running = true;
-    private final ScheduledExecutorService voteProcessor;
+    private final ExecutorService voteProcessor;
     
     // Expected 12-byte signature for PROXY protocol v2
     private static final byte[] PROXY_V2_SIGNATURE = new byte[] { 
@@ -47,6 +50,42 @@ public class VotifierServer extends Thread {
     private enum VoteProtocolVersion {
         V1, V2
     }
+
+    // A vote is a few hundred bytes and arrives at once. A caller that sends more or takes longer is cut off
+    // before it can fill the memory or hold up the votes behind it.
+    private static final int MAX_VOTE_BYTES = 8192;
+    private static final long MAX_VOTE_NANOS = TimeUnit.SECONDS.toNanos(10);
+
+    private static final class BoundedInput extends FilterInputStream {
+        private final long start = System.nanoTime();
+        private int left = MAX_VOTE_BYTES;
+
+        BoundedInput(InputStream in) {
+            super(in);
+        }
+
+        @Override
+        public int read() throws IOException {
+            check();
+            int value = super.read();
+            if (value != -1) left--;
+            return value;
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            check();
+            int count = super.read(buffer, offset, Math.min(length, left));
+            if (count > 0) left -= count;
+            return count;
+        }
+
+        private void check() throws IOException {
+            if (left <= 0 || System.nanoTime() - start > MAX_VOTE_NANOS) {
+                throw new IOException("the caller sent too much or took too long");
+            }
+        }
+    }
     
     public VotifierServer(SimpleVote plugin, int port, boolean debug, RSAUtil rsaUtil, String token) {
         this.plugin = plugin;
@@ -54,7 +93,8 @@ public class VotifierServer extends Thread {
         this.debug = debug;
         this.rsaUtil = rsaUtil;
         this.token = token;
-        this.voteProcessor = Executors.newScheduledThreadPool(1);
+        // One caller that sends nothing holds a worker for seconds. Votes behind it must not wait.
+        this.voteProcessor = Executors.newFixedThreadPool(4);
 
         setName("SimpleVote-VotifierServer");
     }
@@ -105,7 +145,7 @@ public class VotifierServer extends Thread {
             socket.setSoTimeout(5000);
 
             // Set up input and output
-            PushbackInputStream in = new PushbackInputStream(socket.getInputStream(), 512);
+            PushbackInputStream in = new PushbackInputStream(new BoundedInput(socket.getInputStream()), 512);
             BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(
                     socket.getOutputStream(), StandardCharsets.UTF_8));
 
@@ -154,14 +194,13 @@ public class VotifierServer extends Thread {
             try {
                 if (in.available() == 0) {
                     // Try to read at least one byte to trigger timeout if needed
-                    in.mark(1);
                     int readByte = in.read();
                     if (readByte == -1) {
                         // End of stream reached
                         plugin.getLogger().warning("End of stream reached for " + hostAddress);
                         return;
                     }
-                    in.reset();
+                    in.unread(readByte);
                 }
             } catch (java.net.SocketTimeoutException e) {
                 plugin.getLogger().warning("No data received from " + hostAddress);
@@ -203,31 +242,20 @@ public class VotifierServer extends Thread {
      * Detect whether the incoming data is using v1 or v2 protocol
      */
     private VoteProtocolVersion detectProtocolVersion(PushbackInputStream in) throws Exception {
-        // Read first two bytes to check
-        byte[] header = new byte[2];
-        int bytesRead = in.read(header);
-        
-        // Not enough data to determine
-        if (bytesRead < 2) {
-            in.unread(header, 0, bytesRead);
-            return VoteProtocolVersion.V1; // Default to v1
-        }
-        
-        // Check if it starts with '{' - likely JSON (v2)
-        if ((char) header[0] == '{') {
-            in.unread(header, 0, bytesRead);
-            return VoteProtocolVersion.V2;
-        }
-        
-        // Check for v2 protocol magic number (0x733A = "s:")
-        if (header[0] == 0x73 && header[1] == 0x3A) {
-            in.unread(header, 0, bytesRead);
-            return VoteProtocolVersion.V2;
-        }
-        
-        // Otherwise assume v1 protocol (RSA block)
+        // A v1 vote is 256 bytes that can hold anything. One in 256 began with a brace and was lost as broken v2.
+        // Matching five bytes of the v2 layout makes that one in millions.
+        byte[] header = new byte[5];
+        int bytesRead = in.readNBytes(header, 0, header.length);
         in.unread(header, 0, bytesRead);
-        return VoteProtocolVersion.V1;
+        if (bytesRead < header.length) {
+            return VoteProtocolVersion.V1;
+        }
+
+        // 0x733A then a two byte length then the JSON
+        boolean framed = header[0] == 0x73 && header[1] == 0x3A && header[4] == '{';
+        // JSON with no frame. Its first key is payload or signature.
+        boolean bare = header[0] == '{' && header[1] == '"' && (header[2] == 'p' || header[2] == 's');
+        return framed || bare ? VoteProtocolVersion.V2 : VoteProtocolVersion.V1;
     }
     
     /**
@@ -303,8 +331,10 @@ public class VotifierServer extends Thread {
                 processVoteEvent(vote);
                 
             } catch (Exception e) {
-                plugin.getLogger().severe("Error decrypting v1 vote: " + e.getMessage());
-                plugin.getLogger().log(Level.SEVERE, "Error details", e);
+                plugin.getLogger().warning("V1 vote rejected: " + e.getMessage());
+                if (debug) {
+                    plugin.getLogger().log(Level.WARNING, "Error details", e);
+                }
             }
         } else {
             plugin.getLogger().warning("Incomplete v1 vote data received: " + totalRead + " bytes");

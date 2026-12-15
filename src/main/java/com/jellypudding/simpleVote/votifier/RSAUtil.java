@@ -102,21 +102,21 @@ public class RSAUtil {
                 }
                 return result;
             } else {
-                throw new Exception("Decrypted data doesn't start with VOTE: " + result);
+                throw new Exception("decrypted data doesn't start with VOTE");
             }
         } catch (Exception e) {
-            logger.severe("Failed to decrypt vote data: " + e.getMessage());
+            if (debug) {
+                StringBuilder hexDump = new StringBuilder();
+                hexDump.append("Hex dump of data (").append(data.length).append(" bytes): ");
+                for (int i = 0; i < Math.min(data.length, 64); i++) {
+                    hexDump.append(String.format("%02X ", data[i] & 0xFF));
+                }
+                if (data.length > 64) {
+                    hexDump.append("...");
+                }
+                logger.info(hexDump.toString());
+            }
 
-            StringBuilder hexDump = new StringBuilder();
-            hexDump.append("Hex dump of data (").append(data.length).append(" bytes): ");
-            for (int i = 0; i < Math.min(data.length, 64); i++) {
-                hexDump.append(String.format("%02X ", data[i] & 0xFF));
-            }
-            if (data.length > 64) {
-                hexDump.append("...");
-            }
-            logger.info(hexDump.toString());
-            
             throw e;
         }
     }

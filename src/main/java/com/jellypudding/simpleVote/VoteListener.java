@@ -38,7 +38,7 @@ public class VoteListener implements Listener {
         plugin.getLogger().info("Received vote from " + playerName + " through " + serviceName);
 
         // Find the player (might be offline)
-        Player player = Bukkit.getPlayer(playerName);
+        Player player = Bukkit.getPlayerExact(playerName);
         UUID playerUUID;
         
         if (player != null) {

@@ -108,8 +108,8 @@ public class TokenManager {
                 }
             }
         } catch (SQLException selectEx) {
-            plugin.getLogger().log(Level.SEVERE, "Could not load tokens for player " + playerUUID + ": " + selectEx.getMessage(), selectEx);
-            return 0; // Return default value on error
+            // Cached as zero a failed read would replace the real balance at the next vote.
+            throw new IllegalStateException("Could not load tokens for player " + playerUUID, selectEx);
         }
     }
 
