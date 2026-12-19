@@ -262,7 +262,7 @@ public class VotifierServer extends Thread {
      * Process a v1 protocol vote (RSA encrypted block)
      */
     private void processV1Vote(PushbackInputStream in, BufferedWriter writer, Socket socket) throws Exception {
-        // For v1, we need to read 256 bytes of encrypted data
+        // A v1 vote is 256 bytes of encrypted data.
         byte[] block = new byte[256];
         int totalRead = 0;
         
@@ -270,7 +270,7 @@ public class VotifierServer extends Thread {
             plugin.getLogger().info("Processing vote as v1 protocol");
         }
         
-        // Read the full 256-byte block, similar to VotifierPlus implementation
+        // Read the full 256-byte block the way VotifierPlus does.
         while (totalRead < block.length) {
             int remaining = block.length - totalRead;
             int bytesRead = in.read(block, totalRead, remaining);
@@ -321,7 +321,7 @@ public class VotifierServer extends Thread {
                     plugin.getLogger().info("Parsed v1 vote: " + vote);
                 }
 
-                // Send response while the socket is still open, then fire the event
+                // Send the response whilst the socket is still open and fire the event after.
                 try {
                     writer.write("{\"status\":\"ok\"}\r\n");
                     writer.flush();
@@ -578,7 +578,7 @@ public class VotifierServer extends Thread {
                 writer.write("HTTP/1.1 200 Connection Established\r\n\r\n");
                 writer.flush();
             }
-            // No proxy protocol, push back the data
+            // No proxy protocol. Push the data back.
             else {
                 in.unread(headerPeek, 0, bytesRead);
             }

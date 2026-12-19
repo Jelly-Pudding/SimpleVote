@@ -102,7 +102,7 @@ public class TokenManager {
                         // The computeIfAbsent call in getTokens will handle caching this '0'
                     } catch (SQLException insertEx) {
                         plugin.getLogger().log(Level.SEVERE, "Could not insert initial token record for player " + playerUUID + ": " + insertEx.getMessage(), insertEx);
-                        // Still return 0, but log the error
+                        // Still return 0 but log the error
                     }
                     return 0;
                 }
@@ -120,7 +120,7 @@ public class TokenManager {
      * @return The number of tokens the player has
      */
     public int getTokens(UUID playerUUID) {
-        // Attempt to get from cache, if not present, load from DB (loadPlayerTokens)
+        // Taken from the cache or else loaded from the database.
         return cachedTokens.computeIfAbsent(playerUUID, this::loadPlayerTokens);
     }
 
@@ -140,7 +140,7 @@ public class TokenManager {
      *
      * @param playerUUID The player's UUID
      * @param amount The amount of tokens to remove
-     * @return True if the player had enough tokens, false otherwise
+     * @return True if the player had enough tokens
      */
     public boolean removeTokens(UUID playerUUID, int amount) {
         int currentTokens = getTokens(playerUUID); // Ensures player is loaded
@@ -175,8 +175,8 @@ public class TokenManager {
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Could not set tokens for player " + playerUUID + ": " + e.getMessage(), e);
             // Consider how to handle this error - maybe remove from cache or retry?
-            // For now, we just log the error. The cache will have the new value,
-            // but the database might be out of sync until the next successful write.
+            // For now the error is only logged. The cache has the new value and the
+            // database may be out of step until the next successful write.
         }
     }
 } 

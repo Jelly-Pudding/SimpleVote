@@ -67,7 +67,7 @@ public class TokenCommand implements CommandExecutor {
                     .append(Component.text(tokenText).color(NamedTextColor.GREEN)));
             return true;
         } else if (args.length == 3) {
-            // Admin commands: give, take, set
+            // Admin commands: give and take and set
             if (!sender.hasPermission("simplevote.admin")) {
                 sender.sendMessage(Component.text("You don't have permission to manage tokens.", NamedTextColor.RED));
                 return false;

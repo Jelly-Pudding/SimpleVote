@@ -58,7 +58,7 @@ public class VoteListener implements Listener {
             player.sendMessage(Component.text("You now have " + totalTokens + " " + totalTokenText + ".", 
                     NamedTextColor.YELLOW));
         } else {
-            // Player is offline, try to find their UUID
+            // An offline player is looked up by name.
             try {
                 OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayerIfCached(playerName);
                 if (offlinePlayer != null) {
@@ -79,7 +79,7 @@ public class VoteListener implements Listener {
 
         // Broadcast the vote if enabled
         if (plugin.getConfigManager().getBroadcastVotes()) {
-            // Get player's display name if online, otherwise use regular name
+            // The display name of an online player or else the plain name.
             Component playerComponent;
             if (player != null) {
                 playerComponent = player.displayName();

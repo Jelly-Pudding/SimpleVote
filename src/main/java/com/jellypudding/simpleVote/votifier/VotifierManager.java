@@ -43,7 +43,7 @@ public class VotifierManager {
         // Set debug mode for RSA operations
         rsaUtil.setDebug(debug);
         
-        // Save the public key into config.yml so it is easy to copy
+        // The public key is saved into config.yml where it is easy to copy.
         String publicKey = rsaUtil.getV1FormattedPublicKey();
         plugin.getConfig().set("votifier.public-key", publicKey);
         plugin.saveConfig();
